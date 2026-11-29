@@ -1,0 +1,6 @@
+{
+  "name": "MWU-SCMS — Madda Walabu University Student Clearance Management System",
+  "description": "Digital student clearance management, workflow engine, and verifiable QR certificate platform for Madda Walabu University (Bale Robe, Oromia, Ethiopia).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

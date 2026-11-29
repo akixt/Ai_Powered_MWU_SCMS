@@ -1,0 +1,30 @@
+{
+  "app": {
+    "brand": "MWU Clearance",
+    "university": "Yuunivarsiitii Madda Walaabuu · Roobee Baalee, Oromiyaa",
+    "tagline": "Qulqullina hiriira malee"
+  },
+  "statuses": {
+    "Pending": "Eegaa Jira",
+    "Approved": "Mirkanaa’e",
+    "Rejected": "Kuffifame",
+    "Info Requested": "Odeeffannoo Gaafatame",
+    "Locked": "Tartiiba Eegaa Jira"
+  },
+  "errors": {
+    "invalidCredentials": "Eenyummaan ykn jechi darbii sirrii miti.",
+    "accountLocked": "Yaalii dogoggoraa hedduu booda yeroof cufameera. Daqiiqaa 15 booda yaali.",
+    "unauthorizedOffice": "Waajjira kana mirkaneessuuf hayyama hin qabdu.",
+    "fileTooLarge": "Guddinni faayilii daangaa 5 MB darbeera.",
+    "unsupportedFileType": "Faayiloota PDF, JPG fi PNG qofatu hayyamama.",
+    "virusDetected": "Faayiliin sakatta’iinsa nageenyaatiin kufameera.",
+    "reasonRequired": "Yeroo kuffiftu ykn odeeffannoo gaafattu sababa barreessuun dirqama.",
+    "offlineFallback": "Interneetii malee — deetaa kuufame agarsiisaa jira."
+  },
+  "emails": {
+    "submittedSubject": "Gaaffiin Qulqullinaa MWU Ergameera",
+    "approvedSubject": "Waajjirri Qulqullina Mirkaneesse",
+    "rejectedSubject": "Tarkaanfiin Barbaachisa: Gaaffiin Kuffifameera",
+    "certificateReadySubject": "Waraqaan Ragaa Qulqullinaa Qophaa’eera"
+  }
+}

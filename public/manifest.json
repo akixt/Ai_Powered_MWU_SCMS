@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "MWU Clearance — Student Clearance System",
+  "short_name": "MWU Clear",
+  "description": "Digital student clearance management and QR certificate verification for Madda Walabu University.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F5F7FA",
+  "theme_color": "#0B3C7A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

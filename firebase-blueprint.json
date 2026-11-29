@@ -1,0 +1,152 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated MWU portal user record with role metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["STUDENT", "OFFICER", "ADMIN"] },
+        "studentId": { "type": "string", "maxLength": 40 },
+        "officeCode": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "role", "createdAt", "updatedAt"]
+    },
+    "ClearanceRequestDoc": {
+      "title": "ClearanceRequestDoc",
+      "description": "Student clearance request workflow header owned by a student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestNumber": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "studentId": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "reason": { "type": "string", "enum": ["Graduation", "Withdrawal", "Transfer", "Dismissal", "Temporary Leave"] },
+        "academicYear": { "type": "string", "maxLength": 20 },
+        "overallStatus": { "type": "string", "enum": ["In Progress", "Action Required", "Completed"] },
+        "certificateSerial": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "requestNumber", "studentId", "studentName", "reason", "academicYear", "overallStatus", "createdAt", "updatedAt"]
+    },
+    "ClearanceStepDoc": {
+      "title": "ClearanceStepDoc",
+      "description": "Individual university office step inside a clearance request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "officeCode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "stageOrder": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "In Review", "Approved", "Rejected", "Info Requested", "Locked"] },
+        "reviewerName": { "type": "string", "maxLength": 120 },
+        "comment": { "type": "string", "maxLength": 500 },
+        "resubmittedNote": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requestId", "ownerUid", "officeCode", "stageOrder", "status", "updatedAt"]
+    },
+    "NotificationDoc": {
+      "title": "NotificationDoc",
+      "description": "User-scoped clearance status notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "read": { "type": "boolean" },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "title", "message", "read", "createdAt"]
+    },
+    "CertificateDoc": {
+      "title": "CertificateDoc",
+      "description": "Publicly verifiable clearance certificate metadata (minimal non-PII verification summary).",
+      "type": "object",
+      "properties": {
+        "serialNumber": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verificationToken": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "requestNumber": { "type": "string", "maxLength": 40 },
+        "studentId": { "type": "string", "maxLength": 40 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "program": { "type": "string", "maxLength": 160 },
+        "faculty": { "type": "string", "maxLength": 160 },
+        "reason": { "type": "string", "enum": ["Graduation", "Withdrawal", "Transfer", "Dismissal", "Temporary Leave"] },
+        "status": { "type": "string", "enum": ["Valid", "Revoked", "Expired"] },
+        "revocationReason": { "type": "string", "maxLength": 300 },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "issuedBy": { "type": "string", "maxLength": 120 },
+        "verificationHash": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["serialNumber", "verificationToken", "requestNumber", "studentId", "studentName", "program", "faculty", "reason", "status", "issuedAt", "issuedBy", "verificationHash"]
+    },
+    "AnnouncementDoc": {
+      "title": "AnnouncementDoc",
+      "description": "Registrar and ICT public notice.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "bodyEn": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 60 },
+        "dateLabel": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titleEn", "bodyEn", "category", "dateLabel", "createdAt"]
+    },
+    "AuditLogDoc": {
+      "title": "AuditLogDoc",
+      "description": "Append-only clearance audit log record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actor": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entity": { "type": "string", "maxLength": 160 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actor", "role", "action", "entity", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account and role metadata isolated to owner or admin."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationDoc" },
+      "description": "User-private clearance notifications."
+    },
+    "/clearanceRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ClearanceRequestDoc" },
+      "description": "Clearance request documents scoped to owning student, officers, or admin."
+    },
+    "/clearanceRequests/{requestId}/steps/{stepId}": {
+      "schema": { "$ref": "#/entities/ClearanceStepDoc" },
+      "description": "Subcollection of office approval steps synchronized with parent clearance request."
+    },
+    "/certificates/{serialNumber}": {
+      "schema": { "$ref": "#/entities/CertificateDoc" },
+      "description": "Publicly readable certificate verification records; admin/registrar write only."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/AnnouncementDoc" },
+      "description": "Publicly readable university announcements; admin write only."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogDoc" },
+      "description": "Append-only audit trail readable by admins and creatable by authenticated actors."
+    }
+  }
+}

@@ -1,0 +1,667 @@
+// ============================================================================
+// Madda Walabu University Student Clearance Management System (MWU-SCMS)
+// Prisma Schema — PostgreSQL 16+
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// ENUMS
+// ----------------------------------------------------------------------------
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  LOCKED
+  PENDING_PASSWORD_CHANGE
+
+  @@map("user_status")
+}
+
+enum ProgramType {
+  REGULAR
+  EXTENSION
+  SUMMER
+  WEEKEND
+
+  @@map("program_type")
+}
+
+enum StudentStatus {
+  ACTIVE
+  GRADUATED
+  WITHDRAWN
+  DISMISSED
+  TRANSFERRED
+  ON_LEAVE
+
+  @@map("student_status")
+}
+
+enum OfficeScope {
+  CAMPUS_WIDE
+  COLLEGE_SCOPED
+  DEPARTMENT_SCOPED
+
+  @@map("office_scope")
+}
+
+enum ClearanceRequestStatus {
+  DRAFT
+  SUBMITTED
+  IN_PROGRESS
+  ACTION_REQUIRED
+  APPROVED_FOR_FINAL
+  COMPLETED
+  CANCELLED
+
+  @@map("clearance_request_status")
+}
+
+enum ClearanceStepStatus {
+  LOCKED
+  PENDING
+  APPROVED
+  REJECTED
+  INFO_REQUESTED
+  SKIPPED
+
+  @@map("clearance_step_status")
+}
+
+enum VirusScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+  SCAN_FAILED
+
+  @@map("virus_scan_status")
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+
+  @@map("notification_channel")
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  READ
+
+  @@map("notification_status")
+}
+
+enum CertificateStatus {
+  VALID
+  REVOKED
+
+  @@map("certificate_status")
+}
+
+enum LocaleCode {
+  EN
+  OM
+  AM
+
+  @@map("locale_code")
+}
+
+// ----------------------------------------------------------------------------
+// IDENTITY, RBAC & AUTHENTICATION
+// ----------------------------------------------------------------------------
+
+model User {
+  id                  String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username            String     @db.VarChar(80) // Student ID or Staff ID
+  email               String?    @db.VarChar(255)
+  phone               String?    @db.VarChar(30)
+  fullName            String     @map("full_name") @db.VarChar(180)
+  passwordHash        String     @map("password_hash") @db.Text
+  mustChangePassword  Boolean    @default(false) @map("must_change_password")
+  twoFactorEnabled    Boolean    @default(false) @map("two_factor_enabled")
+  twoFactorSecret     String?    @map("two_factor_secret") @db.Text
+  preferredLocale     LocaleCode @default(EN) @map("preferred_locale")
+  status              UserStatus @default(ACTIVE)
+  failedLoginAttempts Int        @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime?  @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt         DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  userRoles           UserRole[]
+  studentProfile      Student?
+  officerAssignments  OfficerAssignment[]
+  refreshTokens       RefreshToken[]
+  reviewedSteps       ClearanceStep[]     @relation("StepReviewer")
+  uploadedDocuments   Document[]          @relation("DocumentUploader")
+  comments            Comment[]
+  notifications       Notification[]
+  issuedCertificates  Certificate[]       @relation("CertificateIssuer")
+  revokedCertificates Certificate[]       @relation("CertificateRevoker")
+  announcements       Announcement[]
+  auditLogs           AuditLog[]          @relation("AuditActor")
+
+  @@index([status, deletedAt])
+  @@index([email])
+  @@map("users")
+}
+
+model Role {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String    @unique @db.VarChar(50) // STUDENT, CLEARANCE_OFFICER, DEPARTMENT_HEAD, COLLEGE_DEAN, REGISTRAR, SUPER_ADMIN
+  name        String    @db.VarChar(100)
+  description String?   @db.Text
+  isSystem    Boolean   @default(false) @map("is_system")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String   @unique @db.VarChar(100) // e.g., clearance:approve, workflow:manage
+  resource    String   @db.VarChar(50)
+  action      String   @db.VarChar(50)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rolePermissions RolePermission[]
+
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  assignedAt   DateTime   @default(now()) @map("assigned_at") @db.Timestamptz(6)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  assignedBy String?  @map("assigned_by") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  userAgent String?   @map("user_agent") @db.VarChar(512)
+  ipAddress String?   @map("ip_address") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ----------------------------------------------------------------------------
+// ACADEMIC STRUCTURE & OFFICES
+// ----------------------------------------------------------------------------
+
+model AcademicYear {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String    @unique @db.VarChar(30) // e.g., "2025/2026"
+  name      String    @db.VarChar(100)
+  startsAt  DateTime  @map("starts_at") @db.Date
+  endsAt    DateTime  @map("ends_at") @db.Date
+  isCurrent Boolean   @default(false) @map("is_current")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  clearanceRequests ClearanceRequest[]
+
+  @@map("academic_years")
+}
+
+model Faculty {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String    @db.VarChar(30)
+  nameEn    String    @map("name_en") @db.VarChar(180)
+  nameOm    String?   @map("name_om") @db.VarChar(180)
+  nameAm    String?   @map("name_am") @db.VarChar(180)
+  campus    String    @default("Bale Robe Main Campus") @db.VarChar(120)
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  departments        Department[]
+  students           Student[]
+  officerAssignments OfficerAssignment[]
+
+  @@index([isActive, deletedAt])
+  @@map("faculties")
+}
+
+model Department {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  facultyId String    @map("faculty_id") @db.Uuid
+  code      String    @db.VarChar(30)
+  nameEn    String    @map("name_en") @db.VarChar(180)
+  nameOm    String?   @map("name_om") @db.VarChar(180)
+  nameAm    String?   @map("name_am") @db.VarChar(180)
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  faculty            Faculty             @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  students           Student[]
+  officerAssignments OfficerAssignment[]
+
+  @@index([facultyId, isActive, deletedAt])
+  @@map("departments")
+}
+
+model Student {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String        @unique @map("user_id") @db.Uuid
+  studentIdNo    String        @map("student_id_no") @db.VarChar(40) // e.g., MWU/1420/14
+  facultyId      String        @map("faculty_id") @db.Uuid
+  departmentId   String        @map("department_id") @db.Uuid
+  admissionYear  Int           @map("admission_year")
+  studyYear      Int           @map("study_year")
+  programType    ProgramType   @default(REGULAR) @map("program_type")
+  isDormResident Boolean       @default(true) @map("is_dorm_resident")
+  isCafeUser     Boolean       @default(true) @map("is_cafe_user")
+  status         StudentStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime?     @map("deleted_at") @db.Timestamptz(6)
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  faculty           Faculty            @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  department        Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  clearanceRequests ClearanceRequest[]
+
+  @@index([facultyId, departmentId])
+  @@index([studentIdNo])
+  @@map("students")
+}
+
+model Office {
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String      @db.VarChar(50) // LIBRARY, DORMITORY, CAFETERIA, SPORTS_STORE, DEPT_HEAD, COLLEGE_DEAN, FINANCE, ICT, DISCIPLINE, REGISTRAR
+  nameEn           String      @map("name_en") @db.VarChar(180)
+  nameOm           String?     @map("name_om") @db.VarChar(180)
+  nameAm           String?     @map("name_am") @db.VarChar(180)
+  descriptionEn    String?     @map("description_en") @db.Text
+  descriptionOm    String?     @map("description_om") @db.Text
+  descriptionAm    String?     @map("description_am") @db.Text
+  scope            OfficeScope @default(CAMPUS_WIDE)
+  isFinalApprover  Boolean     @default(false) @map("is_final_approver")
+  contactEmail     String?     @map("contact_email") @db.VarChar(255)
+  contactPhone     String?     @map("contact_phone") @db.VarChar(40)
+  buildingLocation String?     @map("building_location") @db.VarChar(180)
+  defaultSlaHours  Int         @default(48) @map("default_sla_hours")
+  isActive         Boolean     @default(true) @map("is_active")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?   @map("deleted_at") @db.Timestamptz(6)
+
+  officerAssignments OfficerAssignment[]
+  workflowSteps      WorkflowStep[]
+  clearanceSteps     ClearanceStep[]
+
+  @@index([isActive, deletedAt])
+  @@map("offices")
+}
+
+model OfficerAssignment {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  officeId     String    @map("office_id") @db.Uuid
+  facultyId    String?   @map("faculty_id") @db.Uuid // Required when office.scope = COLLEGE_SCOPED
+  departmentId String?   @map("department_id") @db.Uuid // Required when office.scope = DEPARTMENT_SCOPED
+  isPrimary    Boolean   @default(true) @map("is_primary")
+  isActive     Boolean   @default(true) @map("is_active")
+  assignedAt   DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  office     Office      @relation(fields: [officeId], references: [id], onDelete: Restrict)
+  faculty    Faculty?    @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@index([userId, isActive, deletedAt])
+  @@index([officeId, facultyId, departmentId])
+  @@map("officer_assignments")
+}
+
+// ----------------------------------------------------------------------------
+// CONFIGURABLE WORKFLOW ENGINE
+// ----------------------------------------------------------------------------
+
+model ClearanceType {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code          String    @db.VarChar(50) // GRADUATION, WITHDRAWAL, DISMISSAL, TRANSFER, TEMPORARY_LEAVE
+  nameEn        String    @map("name_en") @db.VarChar(150)
+  nameOm        String?   @map("name_om") @db.VarChar(150)
+  nameAm        String?   @map("name_am") @db.VarChar(150)
+  descriptionEn String?   @map("description_en") @db.Text
+  descriptionOm String?   @map("description_om") @db.Text
+  descriptionAm String?   @map("description_am") @db.Text
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  workflowTemplates WorkflowTemplate[]
+  clearanceRequests ClearanceRequest[]
+
+  @@index([isActive, deletedAt])
+  @@map("clearance_types")
+}
+
+model WorkflowTemplate {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clearanceTypeId String    @map("clearance_type_id") @db.Uuid
+  version         Int       @default(1)
+  name            String    @db.VarChar(180)
+  description     String?   @db.Text
+  isActive        Boolean   @default(true) @map("is_active")
+  publishedAt     DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  clearanceType     ClearanceType      @relation(fields: [clearanceTypeId], references: [id], onDelete: Restrict)
+  steps             WorkflowStep[]
+  clearanceRequests ClearanceRequest[]
+
+  @@unique([clearanceTypeId, version])
+  @@index([clearanceTypeId, isActive, deletedAt])
+  @@map("workflow_templates")
+}
+
+model WorkflowStep {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workflowTemplateId String   @map("workflow_template_id") @db.Uuid
+  officeId           String   @map("office_id") @db.Uuid
+  stageOrder         Int      @map("stage_order") // Steps sharing the same stageOrder execute in parallel; higher stageOrder waits for lower stages
+  isMandatory        Boolean  @default(true) @map("is_mandatory")
+  requiresDocument   Boolean  @default(false) @map("requires_document")
+  allowBulkApprove   Boolean  @default(false) @map("allow_bulk_approve")
+  slaHours           Int      @default(48) @map("sla_hours")
+  conditionExpr      Json?    @map("condition_expr") // Optional rule, e.g., {"field": "isDormResident", "equals": true}
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workflowTemplate WorkflowTemplate @relation(fields: [workflowTemplateId], references: [id], onDelete: Cascade)
+  office           Office           @relation(fields: [officeId], references: [id], onDelete: Restrict)
+  clearanceSteps   ClearanceStep[]
+
+  @@unique([workflowTemplateId, officeId])
+  @@index([workflowTemplateId, stageOrder])
+  @@map("workflow_steps")
+}
+
+// ----------------------------------------------------------------------------
+// CLEARANCE EXECUTION, DOCUMENTS & COLLABORATION
+// ----------------------------------------------------------------------------
+
+model ClearanceRequest {
+  id                 String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestNumber      String                 @unique @map("request_number") @db.VarChar(40) // e.g., MWU-CLR-2026-000142
+  studentId          String                 @map("student_id") @db.Uuid
+  clearanceTypeId    String                 @map("clearance_type_id") @db.Uuid
+  workflowTemplateId String                 @map("workflow_template_id") @db.Uuid
+  academicYearId     String                 @map("academic_year_id") @db.Uuid
+  reasonDetail       String?                @map("reason_detail") @db.Text
+  status             ClearanceRequestStatus @default(DRAFT)
+  currentStageOrder  Int                    @default(1) @map("current_stage_order")
+  submittedAt        DateTime?              @map("submitted_at") @db.Timestamptz(6)
+  completedAt        DateTime?              @map("completed_at") @db.Timestamptz(6)
+  cancelledAt        DateTime?              @map("cancelled_at") @db.Timestamptz(6)
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?              @map("deleted_at") @db.Timestamptz(6)
+
+  student          Student          @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  clearanceType    ClearanceType    @relation(fields: [clearanceTypeId], references: [id], onDelete: Restrict)
+  workflowTemplate WorkflowTemplate @relation(fields: [workflowTemplateId], references: [id], onDelete: Restrict)
+  academicYear     AcademicYear     @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+
+  steps         ClearanceStep[]
+  documents     Document[]
+  comments      Comment[]
+  notifications Notification[]
+  certificate   Certificate?
+
+  @@index([studentId, status, deletedAt])
+  @@index([academicYearId, clearanceTypeId, status])
+  @@index([submittedAt])
+  @@map("clearance_requests")
+}
+
+model ClearanceStep {
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clearanceRequestId String              @map("clearance_request_id") @db.Uuid
+  workflowStepId     String              @map("workflow_step_id") @db.Uuid
+  officeId           String              @map("office_id") @db.Uuid
+  stageOrder         Int                 @map("stage_order")
+  status             ClearanceStepStatus @default(LOCKED)
+  reviewedByUserId   String?             @map("reviewed_by_user_id") @db.Uuid
+  decisionReason     String?             @map("decision_reason") @db.Text
+  unlockedAt         DateTime?           @map("unlocked_at") @db.Timestamptz(6)
+  slaDueAt           DateTime?           @map("sla_due_at") @db.Timestamptz(6)
+  escalatedAt        DateTime?           @map("escalated_at") @db.Timestamptz(6)
+  reviewedAt         DateTime?           @map("reviewed_at") @db.Timestamptz(6)
+  resubmittedAt      DateTime?           @map("resubmitted_at") @db.Timestamptz(6)
+  version            Int                 @default(1) // Optimistic concurrency lock
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  clearanceRequest ClearanceRequest @relation(fields: [clearanceRequestId], references: [id], onDelete: Cascade)
+  workflowStep     WorkflowStep     @relation(fields: [workflowStepId], references: [id], onDelete: Restrict)
+  office           Office           @relation(fields: [officeId], references: [id], onDelete: Restrict)
+  reviewedBy       User?            @relation("StepReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  documents      Document[]
+  comments       Comment[]
+  slaEscalations SlaEscalation[]
+
+  @@unique([clearanceRequestId, officeId])
+  @@index([officeId, status, slaDueAt])
+  @@index([clearanceRequestId, stageOrder, status])
+  @@map("clearance_steps")
+}
+
+model SlaEscalation {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clearanceStepId String   @map("clearance_step_id") @db.Uuid
+  level           Int      @default(1) // 1 = Reminder to officer, 2 = Escalation to supervisor/admin
+  notifiedUserIds Json     @map("notified_user_ids")
+  triggeredAt     DateTime @default(now()) @map("triggered_at") @db.Timestamptz(6)
+
+  clearanceStep ClearanceStep @relation(fields: [clearanceStepId], references: [id], onDelete: Cascade)
+
+  @@index([clearanceStepId, level])
+  @@map("sla_escalations")
+}
+
+model Document {
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clearanceRequestId String          @map("clearance_request_id") @db.Uuid
+  clearanceStepId    String?         @map("clearance_step_id") @db.Uuid
+  uploadedByUserId   String          @map("uploaded_by_user_id") @db.Uuid
+  originalFilename   String          @map("original_filename") @db.VarChar(255)
+  storageKey         String          @unique @map("storage_key") @db.VarChar(512) // Random UUID object key in MinIO/S3
+  mimeType           String          @map("mime_type") @db.VarChar(100)
+  sizeBytes          Int             @map("size_bytes")
+  sha256Checksum     String          @map("sha256_checksum") @db.VarChar(64)
+  virusScanStatus    VirusScanStatus @default(PENDING) @map("virus_scan_status")
+  scannedAt          DateTime?       @map("scanned_at") @db.Timestamptz(6)
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt          DateTime?       @map("deleted_at") @db.Timestamptz(6)
+
+  clearanceRequest ClearanceRequest @relation(fields: [clearanceRequestId], references: [id], onDelete: Cascade)
+  clearanceStep    ClearanceStep?   @relation(fields: [clearanceStepId], references: [id], onDelete: SetNull)
+  uploadedBy       User             @relation("DocumentUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([clearanceRequestId, deletedAt])
+  @@index([clearanceStepId])
+  @@map("documents")
+}
+
+model Comment {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clearanceRequestId String    @map("clearance_request_id") @db.Uuid
+  clearanceStepId    String?   @map("clearance_step_id") @db.Uuid
+  authorUserId       String    @map("author_user_id") @db.Uuid
+  body               String    @db.Text
+  isInternalNote     Boolean   @default(false) @map("is_internal_note") // Hidden from student if true
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  clearanceRequest ClearanceRequest @relation(fields: [clearanceRequestId], references: [id], onDelete: Cascade)
+  clearanceStep    ClearanceStep?   @relation(fields: [clearanceStepId], references: [id], onDelete: SetNull)
+  author           User             @relation(fields: [authorUserId], references: [id], onDelete: Restrict)
+
+  @@index([clearanceRequestId, createdAt])
+  @@index([clearanceStepId])
+  @@map("comments")
+}
+
+model Notification {
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String              @map("user_id") @db.Uuid
+  clearanceRequestId String?             @map("clearance_request_id") @db.Uuid
+  channel            NotificationChannel @default(IN_APP)
+  title              String              @db.VarChar(200)
+  message            String              @db.Text
+  status             NotificationStatus  @default(QUEUED)
+  metadata           Json?
+  readAt             DateTime?           @map("read_at") @db.Timestamptz(6)
+  sentAt             DateTime?           @map("sent_at") @db.Timestamptz(6)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clearanceRequest ClearanceRequest? @relation(fields: [clearanceRequestId], references: [id], onDelete: SetNull)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@index([status, channel])
+  @@map("notifications")
+}
+
+// ----------------------------------------------------------------------------
+// CERTIFICATES, IMMUTABLE AUDIT LOGS & GOVERNANCE
+// ----------------------------------------------------------------------------
+
+model Certificate {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clearanceRequestId String            @unique @map("clearance_request_id") @db.Uuid
+  serialNumber       String            @unique @map("serial_number") @db.VarChar(60) // e.g., MWU-CERT-2026-8F4A21C
+  verificationToken  String            @unique @map("verification_token") @db.VarChar(128) // Embedded in QR URL
+  digitalSignature   String            @map("digital_signature") @db.Text // HMAC-SHA256 / Ed25519 payload signature
+  pdfStorageKey      String            @map("pdf_storage_key") @db.VarChar(512)
+  issuedByUserId     String            @map("issued_by_user_id") @db.Uuid
+  issuedAt           DateTime          @default(now()) @map("issued_at") @db.Timestamptz(6)
+  status             CertificateStatus @default(VALID)
+  revokedAt          DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  revokedByUserId    String?           @map("revoked_by_user_id") @db.Uuid
+  revocationReason   String?           @map("revocation_reason") @db.Text
+  verificationCount  Int               @default(0) @map("verification_count")
+  lastVerifiedAt     DateTime?         @map("last_verified_at") @db.Timestamptz(6)
+
+  clearanceRequest ClearanceRequest @relation(fields: [clearanceRequestId], references: [id], onDelete: Restrict)
+  issuedBy         User             @relation("CertificateIssuer", fields: [issuedByUserId], references: [id], onDelete: Restrict)
+  revokedBy        User?            @relation("CertificateRevoker", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([serialNumber, status])
+  @@index([verificationToken])
+  @@map("certificates")
+}
+
+model AuditLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  actorRole   String?  @map("actor_role") @db.VarChar(60)
+  action      String   @db.VarChar(100) // e.g., CLEARANCE_STEP_APPROVED, CERTIFICATE_ISSUED
+  entityType  String   @map("entity_type") @db.VarChar(80)
+  entityId    String?  @map("entity_id") @db.VarChar(80)
+  ipAddress   String?  @map("ip_address") @db.VarChar(64)
+  userAgent   String?  @map("user_agent") @db.VarChar(512)
+  beforeState Json?    @map("before_state")
+  afterState  Json?    @map("after_state")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User? @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+model Announcement {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  titleEn     String    @map("title_en") @db.VarChar(220)
+  titleOm     String?   @map("title_om") @db.VarChar(220)
+  titleAm     String?   @map("title_am") @db.VarChar(220)
+  bodyEn      String    @map("body_en") @db.Text
+  bodyOm      String?   @map("body_om") @db.Text
+  bodyAm      String?   @map("body_am") @db.Text
+  isPublished Boolean   @default(false) @map("is_published")
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(6)
+  authorId    String    @map("author_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([isPublished, publishedAt(sort: Desc), deletedAt])
+  @@map("announcements")
+}
+
+model Setting {
+  key         String   @id @db.VarChar(100)
+  value       Json
+  description String?  @db.Text
+  isPublic    Boolean  @default(false) @map("is_public")
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedById String?  @map("updated_by_id") @db.Uuid
+
+  @@map("settings")
+}

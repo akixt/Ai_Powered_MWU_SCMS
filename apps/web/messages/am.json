@@ -1,0 +1,30 @@
+{
+  "app": {
+    "brand": "MWU Clearance",
+    "university": "መዳ ወላቡ ዩኒቨርሲቲ · ባሌ ሮቤ፣ ኦሮሚያ",
+    "tagline": "ያለ ሰልፍ ዲጂታል ክሊራንስ"
+  },
+  "statuses": {
+    "Pending": "በመጠበቅ ላይ",
+    "Approved": "ጸድቋል",
+    "Rejected": "ውድቅ ተደርጓል",
+    "Info Requested": "ተጨማሪ መረጃ ተጠይቋል",
+    "Locked": "ቀጣይ ደረጃ"
+  },
+  "errors": {
+    "invalidCredentials": "የተማሪ/ሰራተኛ መታወቂያ ወይም የይለፍ ቃል ትክክል አይደለም።",
+    "accountLocked": "ብዙ የተሳሳቱ ሙከራዎች ተደርገዋል። ከ15 ደቂቃ በኋላ ይሞክሩ።",
+    "unauthorizedOffice": "ይህን ቢሮ የማጽደቅ ፈቃድ የለዎትም።",
+    "fileTooLarge": "ፋይሉ ከ5 MB ገደብ በልጧል።",
+    "unsupportedFileType": "PDF, JPG እና PNG ፋይሎች ብቻ ይፈቀዳሉ።",
+    "virusDetected": "ፋይሉ በደህንነት ፍተሻ ተቀባይነት አላገኘም።",
+    "reasonRequired": "ውድቅ ሲያደርጉ ወይም መረጃ ሲጠይቁ ምክንያት መጻፍ ግዴታ ነው።",
+    "offlineFallback": "ያለ ኢንተርኔት — የተቀመጠ መረጃ እየታየ ነው።"
+  },
+  "emails": {
+    "submittedSubject": "የMWU ክሊራንስ ጥያቄ ቀርቧል",
+    "approvedSubject": "የቢሮ ክሊራንስ ጸድቋል",
+    "rejectedSubject": "እርምጃ ያስፈልጋል፡ የክሊራንስ ደረጃ ውድቅ ተደርጓል",
+    "certificateReadySubject": "የMWU ክሊራንስ ሰርተፍኬትዎ ዝግጁ ነው"
+  }
+}

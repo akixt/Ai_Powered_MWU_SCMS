@@ -1,0 +1,30 @@
+{
+  "app": {
+    "brand": "MWU Clearance",
+    "university": "Madda Walabu University · Bale Robe, Oromia",
+    "tagline": "Clearance without the queues"
+  },
+  "statuses": {
+    "Pending": "Pending",
+    "Approved": "Approved",
+    "Rejected": "Rejected",
+    "Info Requested": "Info Requested",
+    "Locked": "Waiting Stage"
+  },
+  "errors": {
+    "invalidCredentials": "Invalid Student/Staff ID or password.",
+    "accountLocked": "Too many failed login attempts. Try again in 15 minutes.",
+    "unauthorizedOffice": "You are not assigned to review this clearance office.",
+    "fileTooLarge": "Attachment exceeds the 5 MB limit.",
+    "unsupportedFileType": "Only PDF, JPG, and PNG attachments are permitted.",
+    "virusDetected": "Upload rejected by security scan.",
+    "reasonRequired": "A clear reason is mandatory when rejecting or requesting info.",
+    "offlineFallback": "Offline mode — cached data shown. Changes will sync when reconnected."
+  },
+  "emails": {
+    "submittedSubject": "MWU Clearance Request Submitted",
+    "approvedSubject": "Office Clearance Approved",
+    "rejectedSubject": "Action Required: Clearance Step Rejected",
+    "certificateReadySubject": "Your MWU Clearance Certificate Is Ready"
+  }
+}
